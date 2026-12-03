@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Snow Stake</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 30'%3E%3Crect x='6' y='1' width='10' height='28' rx='1' fill='white' stroke='%23132236' stroke-width='1.5'/%3E%3Cpath d='M6 8h5M6 14h7M6 20h5M6 26h7' stroke='%23D9641C' stroke-width='1.6'/%3E%3Cpath d='M1 22c5-3 15-3 20 0v7H1z' fill='%232C68D6'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0C1522" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#EDF1F5" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Snow Stake">
+<meta name="description" content="Snow forecasts for Copper Mountain, Willamette Pass, Stevens Pass and Mt. Bachelor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<style>
+/* Layout: a row of four snow stakes up top (the at-a-glance answer), then one resort in depth below, switched by tabs. Left aligned, single 1120px column. */
+:root{
+--bg:#EDF1F5; --surface:#FFFFFF; --ink:#132236; --muted:#5A6A7E; --line:#D2DAE3;
+--snow:#2C68D6; --snow-2:#A9C4F2; --stake:#D9641C;
+--good:#23785A; --warn:#A86A12; --bad:#B9382A;
+--display:"Barlow Condensed","Arial Narrow","Helvetica Neue",sans-serif;
+--body:"Barlow","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+--bg:#0C1522; --surface:#142033; --ink:#E5ECF5; --muted:#91A2B7; --line:#273750;
+--snow:#6EA2FF; --snow-2:#2B4C82; --stake:#F08B47;
+--good:#5CC79A; --warn:#E2A94A; --bad:#F07B6B; color-scheme:dark}}
+:root[data-theme="dark"]{
+--bg:#0C1522; --surface:#142033; --ink:#E5ECF5; --muted:#91A2B7; --line:#273750;
+--snow:#6EA2FF; --snow-2:#2B4C82; --stake:#F08B47;
+--good:#5CC79A; --warn:#E2A94A; --bad:#F07B6B; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;grid-template-columns:minmax(0,1fr);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px;display:grid;gap:28px}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:2rem;letter-spacing:.01em}
+h2{font-size:1.6rem}
+h3{font-size:1.15rem;font-weight:600;letter-spacing:.02em}
+p{margin:0}
+a{color:var(--snow)}
+:focus-visible{outline:3px solid var(--stake);outline-offset:2px;border-radius:4px}
+.num{font-family:var(--display);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:.875rem}
+
+header.top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;border-bottom:2px solid var(--ink);padding-bottom:10px}
+header.top .mark{display:flex;align-items:baseline;gap:12px}
+header.top .mark svg{width:22px;height:30px;align-self:center}
+.stale{color:var(--warn);font-weight:600}
+
+/* Hero: the stakes */
+.hero{display:grid;gap:14px}
+.hero .lead{font-size:1.125rem;max-width:62ch}
+.lead b{font-weight:600}
+.stakes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stake{all:unset;cursor:pointer;display:grid;grid-template-columns:70px 1fr;gap:4px 10px;align-items:end;padding:14px 12px 12px;border-radius:10px;border:1px solid transparent;transition:background .15s,border-color .15s}
+.stake:hover{background:var(--surface)}
+.stake[aria-current="true"]{background:var(--surface);border-color:var(--line)}
+.stake:focus-visible{outline:3px solid var(--stake);outline-offset:2px}
+.stake svg{grid-row:1/3;width:70px;height:220px;display:block}
+.stake .big{font-size:3.2rem;line-height:.9;font-weight:700}
+.stake .big small{font-size:1.4rem}
+.stake .name{font-family:var(--display);font-weight:600;font-size:1.2rem;line-height:1.1}
+.stake dl{margin:6px 0 0;display:grid;grid-template-columns:auto auto;gap:0 8px;justify-content:start;font-size:.85rem}
+.stake dt{color:var(--muted);white-space:nowrap} .stake dd{margin:0;font-variant-numeric:tabular-nums;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.85rem;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+
+/* Resort detail */
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+.tabs button{all:unset;cursor:pointer;font-family:var(--display);font-weight:600;font-size:1.1rem;padding:8px 14px 10px;border-bottom:3px solid transparent;white-space:nowrap;color:var(--muted)}
+.tabs button[aria-selected="true"]{color:var(--ink);border-color:var(--stake)}
+.tabs button:focus-visible{outline:3px solid var(--stake);outline-offset:-3px}
+.resort{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+.rhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px 20px}
+.rhead h2{font-size:2.4rem}
+.elev{display:flex;gap:18px;flex-wrap:wrap}
+.elev span b{font-family:var(--display);font-size:1.2rem;font-weight:600}
+
+.flags{display:flex;flex-wrap:wrap;gap:8px}
+.flag{display:flex;gap:8px;align-items:center;padding:6px 12px 6px 10px;border-radius:999px;font-weight:500;font-size:.925rem;border:1px solid currentColor}
+.flag::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.flag.good{color:var(--good)} .flag.warn{color:var(--warn)} .flag.bad{color:var(--bad)} .flag.calm{color:var(--muted)}
+.flag span{color:var(--ink)}
+
+.grid2{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:grid;gap:12px;min-width:0;align-content:start}
+.panel h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.panel h3 .muted{font-family:var(--body);font-weight:400;font-size:.85rem;letter-spacing:0}
+
+.now{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.now > div{display:grid;gap:4px;padding:0 14px}
+.now > div:first-child{padding-left:0;border-right:1px solid var(--line)}
+.now .lvl{font-weight:600;font-size:.9rem;color:var(--muted)}
+.now .temp{display:flex;align-items:center;gap:10px}
+.now .temp .num{font-size:3rem;font-weight:600;line-height:1}
+.now .temp svg{width:38px;height:38px;color:var(--muted)}
+.now ul{list-style:none;padding:0;margin:0;font-size:.925rem;display:grid;gap:2px}
+
+.totals{display:grid;grid-template-columns:auto repeat(5,1fr);gap:6px 10px;align-items:baseline;font-variant-numeric:tabular-nums}
+.totals .h{font-size:.8rem;color:var(--muted);text-align:right;line-height:1.2}
+.totals .h.past{color:var(--muted)}
+.totals .rl{font-weight:600;font-size:.9rem}
+.totals .v{text-align:right;font-family:var(--display);font-size:1.5rem;font-weight:600}
+.totals .v.zero{color:var(--muted)}
+.totals .sep{border-left:1px solid var(--line)}
+
+.chartbox{position:relative;min-width:0}
+.chart{position:relative}
+.chart svg{display:block;max-width:none}
+.chart text{font-family:var(--body);font-size:11px;fill:var(--muted)}
+.chart .lab{font-size:12px;font-weight:600;fill:var(--ink)}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:.8rem;line-height:1.35;white-space:nowrap;transform:translateX(-50%);z-index:2}
+.tip b{font-weight:600}
+.caption{font-size:.85rem;color:var(--muted);max-width:70ch}
+
+.days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(84px,1fr);gap:0;overflow-x:auto;scroll-snap-type:x proximity}
+.day{display:grid;gap:4px;align-content:start;justify-items:center;text-align:center;padding:10px 6px;border-left:1px solid var(--line);scroll-snap-align:start}
+.day:first-child{border-left:0}
+.day.past{opacity:.55}
+.day.today{background:color-mix(in srgb,var(--snow) 8%,transparent);border-radius:8px}
+.day .dn{font-family:var(--display);font-weight:600;font-size:1.05rem;line-height:1}
+.day .dd{font-size:.75rem;color:var(--muted)}
+.day svg{width:30px;height:30px;color:var(--muted)}
+.day .sn{font-family:var(--display);font-size:1.5rem;font-weight:600;line-height:1;color:var(--snow)}
+.day .sn.zero{color:var(--muted);font-size:1.2rem}
+.day .hl{font-size:.85rem;font-variant-numeric:tabular-nums}
+.day .gs{font-size:.75rem;color:var(--muted)}
+.day .gs.w{color:var(--warn);font-weight:600}
+.day .rn{font-size:.75rem;color:var(--bad);font-weight:600}
+
+.mornings{display:grid;gap:8px}
+.morn{display:grid;grid-template-columns:52px 1fr 64px;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+.morn .bar{height:14px;background:color-mix(in srgb,var(--line) 60%,transparent);border-radius:3px;overflow:hidden}
+.morn .bar i{display:block;height:100%;background:var(--snow);border-radius:3px}
+.morn .v{text-align:right;font-family:var(--display);font-weight:600;font-size:1.15rem}
+.morn.best .v,.morn.best .d{color:var(--snow)}
+.morn .d{font-weight:600}
+
+.nws{display:grid;gap:12px}
+.per{display:grid;grid-template-columns:120px 1fr;gap:4px 14px;padding-top:12px;border-top:1px solid var(--line)}
+.per:first-child{border-top:0;padding-top:0}
+.per .pn{font-weight:600}
+.per .pt{font-family:var(--display);font-size:1.3rem;font-weight:600;line-height:1}
+.per p{font-size:.925rem;max-width:68ch}
+
+footer{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:6px;font-size:.85rem;color:var(--muted)}
+footer code{font-size:.8rem;background:var(--surface);border:1px solid var(--line);padding:1px 5px;border-radius:4px}
+
+@media (max-width:900px){
+.stakes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid2{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+h1{font-size:1.6rem}
+.rhead h2{font-size:1.9rem}
+.stake{grid-template-columns:52px 1fr;padding:10px 6px}
+.stake svg{width:52px;height:180px}
+.stake .big{font-size:2.4rem}
+.totals{grid-template-columns:auto repeat(5,1fr);gap:4px 6px}
+.totals .v{font-size:1.2rem}
+.now .temp .num{font-size:2.4rem}
+.now > div{padding:0 10px}
+.per{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+body{margin:0}[hidden]{display:none!important}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.status{display:flex;align-items:center;gap:12px}
+#refresh{font:600 .85rem var(--body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
+#refresh:hover{border-color:var(--ink)}
+#refresh:disabled{opacity:.5;cursor:default}
+#stakes:empty{min-height:240px}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+<header class="top">
+<div class="mark">
+<svg viewBox="0 0 22 30" aria-hidden="true"><rect x="6" y="1" width="10" height="28" rx="1" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/><path d="M6 8h5M6 14h7M6 20h5M6 26h7" stroke="var(--stake)" stroke-width="1.6"/><path d="M1 22c5-3 15-3 20 0v7H1z" fill="var(--snow)"/></svg>
+<h1>Snow Stake</h1>
+</div>
+<div class="status"><p class="small muted" id="asof" aria-live="polite">Loading the latest forecast…</p><button id="refresh" type="button">Refresh</button></div>
+</header>
+
+<section class="hero" aria-labelledby="hero-h">
+<h2 id="hero-h" class="sr" hidden>Forecast snow</h2>
+<p class="lead" id="lead"></p>
+<div class="stakes" id="stakes"></div>
+<div class="legend">
+<span><i style="background:var(--snow)"></i>Next 24 hours</span>
+<span><i style="background:var(--snow-2)"></i>Next 72 hours</span>
+<span><i style="border:2px dashed var(--ink);width:14px;height:0;border-radius:0;vertical-align:3px"></i>Next 7 days</span>
+<span>Inches, from the National Weather Service forecast for each mountain. Model numbers are in each resort's detail.</span>
+</div>
+</section>
+
+<section aria-label="Resort detail" class="resort-wrap">
+<div class="tabs" role="tablist" id="tabs"></div>
+<div class="resort" id="resort" role="tabpanel"></div>
+</section>
+
+<footer>
+<p>Numbers come from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, which blends NOAA's HRRR, NBM and GFS models and corrects them for the base and summit elevations. Forecast text is from the <a href="https://www.weather.gov/" target="_blank" rel="noopener">National Weather Service</a>. Model snowfall can miss terrain effects and lake or orographic bands, so check the resort's own report before you drive.</p>
+<p>The forecast loads fresh each time you open the page and refreshes every hour while it stays open.</p>
+</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const IN="″", DEG="°";
+const fmtIn=v=>(v==null?"–":(v<0.05?"0":v<10?v.toFixed(1).replace(/\.0$/,""):Math.round(v))+IN);
+const fmtNum=v=>v==null?"–":(v<0.05?"0":v<10?v.toFixed(1).replace(/\.0$/,""):String(Math.round(v)));
+const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], MO=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const ymd=s=>{const [y,m,d]=s.slice(0,10).split("-").map(Number);return new Date(Date.UTC(y,m-1,d));};
+const wday=s=>WD[ymd(s).getUTCDay()];
+const mday=s=>{const d=ymd(s);return MO[d.getUTCMonth()]+" "+d.getUTCDate();};
+const hr12=h=>h===0?"12 AM":h<12?h+" AM":h===12?"12 PM":(h-12)+" PM";
+const compass=d=>d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8];
+
+/* WMO weather codes -> label + glyph */
+function sky(code){
+if(code===0)return["Clear","sun"];
+if(code===1)return["Mostly clear","sun"];
+if(code===2)return["Partly cloudy","part"];
+if(code===3)return["Overcast","cloud"];
+if(code===45||code===48)return["Fog","fog"];
+if(code>=51&&code<=57)return[code>=56?"Freezing drizzle":"Drizzle","rain"];
+if(code===66||code===67)return["Freezing rain","rain"];
+if(code>=61&&code<=65)return[code===65?"Heavy rain":code===63?"Rain":"Light rain","rain"];
+if(code===71)return["Light snow","snow"];
+if(code===73)return["Snow","snow"];
+if(code===75)return["Heavy snow","snow"];
+if(code===77)return["Snow grains","snow"];
+if(code>=80&&code<=82)return["Rain showers","rain"];
+if(code===85)return["Snow showers","snow"];
+if(code===86)return["Heavy snow showers","snow"];
+if(code>=95)return["Thunderstorms","bolt"];
+return["–","cloud"];
+}
+const CLOUD='<path d="M9 25h15a5 5 0 0 0 0-10 7.5 7.5 0 0 0-14.5-1.5A5.8 5.8 0 0 0 9 25z"/>';
+const GLYPH={
+sun:'<circle cx="16" cy="16" r="5.5"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M6.8 6.8l2.8 2.8M22.4 22.4l2.8 2.8M6.8 25.2l2.8-2.8M22.4 9.6l2.8-2.8"/>',
+part:'<circle cx="11" cy="11" r="4.5"/><path d="M11 2.5v2.5M2.5 11H5M4.9 4.9l1.8 1.8M17.1 4.9l-1.8 1.8"/><path d="M12 27h12a4.5 4.5 0 0 0 0-9 6.5 6.5 0 0 0-12.4-.8A4.9 4.9 0 0 0 12 27z"/>',
+cloud:CLOUD,
+fog:'<path d="M5 12h22M3 17h26M7 22h20M10 27h12"/>',
+rain:'<path d="M9 20h15a5 5 0 0 0 0-10 7.5 7.5 0 0 0-14.5-1.5A5.8 5.8 0 0 0 9 20z"/><path d="M11 24l-1.5 4M17 24l-1.5 4M23 24l-1.5 4"/>',
+snow:'<path d="M9 19h15a5 5 0 0 0 0-10 7.5 7.5 0 0 0-14.5-1.5A5.8 5.8 0 0 0 9 19z"/><path d="M11 23v5M8.8 24.2l4.4 2.6M13.2 24.2l-4.4 2.6M21 23v5M18.8 24.2l4.4 2.6M23.2 24.2l-4.4 2.6"/>',
+bolt:'<path d="M9 19h15a5 5 0 0 0 0-10 7.5 7.5 0 0 0-14.5-1.5A5.8 5.8 0 0 0 9 19z"/><path d="M17 20l-3 5h4l-3 5"/>'
+};
+const icon=(code,title)=>{const [l,g]=sky(code);return `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${esc(title||l)}">${GLYPH[g]}</svg>`;};
+
+let go=()=>{},redraw=()=>{},ids=[],lastId='';
+function renderAll(D){
+const R=D.resorts, byId=Object.fromEntries(R.map(r=>[r.id,r]));
+const P=r=>r.nws&&r.nws.snow?{h24:r.nws.snow.h24,h72:r.nws.snow.h72,d7:r.nws.snow.d7,nws:true}:{h24:r.next.h24,h72:r.next.h72,d7:r.next.d7,nws:false};
+
+
+/* Hero: snow stakes on one shared scale */
+const maxIn=Math.max(12,...R.map(r=>P(r).d7));
+const SCALE=Math.ceil(maxIn/(maxIn>24?6:2))*(maxIn>24?6:2);
+function stakeSVG(r){
+const top=10,bot=212,H=bot-top,y=v=>bot-Math.min(v,SCALE)/SCALE*H;
+const step=SCALE<=12?2:SCALE<=24?4:6;
+let t="";
+for(let v=0;v<=SCALE;v++){
+const yy=y(v).toFixed(1),major=v%step===0;
+t+=`<line x1="${major?28:34}" x2="44" y1="${yy}" y2="${yy}" stroke="var(--stake)" stroke-width="${major?1.6:.8}"/>`;
+if(major&&v>0)t+=`<text x="24" y="${(+yy+3.5).toFixed(1)}" text-anchor="end" font-size="10" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="600" fill="var(--stake)">${v}</text>`;
+}
+const p=P(r), d7y=y(p.d7).toFixed(1);
+return `<svg viewBox="0 0 70 222" aria-hidden="true">
+<rect x="28" y="${top-4}" width="18" height="${H+4}" fill="var(--surface)" stroke="var(--line)"/>
+<rect x="28" y="${y(p.h72).toFixed(1)}" width="18" height="${(bot-y(p.h72)).toFixed(1)}" fill="var(--snow-2)"/>
+<rect x="28" y="${y(p.h24).toFixed(1)}" width="18" height="${(bot-y(p.h24)).toFixed(1)}" fill="var(--snow)"/>
+${t}
+<line x1="22" x2="56" y1="${d7y}" y2="${d7y}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 2"/>
+<path d="M4 ${bot}h62v8H4z" fill="var(--snow-2)" opacity=".6"/>
+</svg>`;
+}
+const top72=[...R].sort((a,b)=>P(b).h72-P(a).h72);
+const t=top72[0];
+$("#lead").innerHTML = P(t).h72<0.5
+? `A quiet stretch: no resort expects more than half an inch at the summit in the next 72 hours.`
+: `Most snow in the next 72 hours: <b>${esc(t.name)}</b>, about <b>${fmtIn(P(t).h72)}</b>.`+(P(top72[1]).h72>=0.5?` Next is ${esc(top72[1].name)} with ${fmtIn(P(top72[1]).h72)}.`:"");
+$("#stakes").innerHTML=R.map(r=>{const p=P(r);return `<button class="stake" data-id="${r.id}" aria-label="${esc(r.name)}: ${fmtNum(p.h72)} inches in the next 72 hours. Show details.">
+${stakeSVG(r)}
+<div><div class="big num">${fmtNum(p.h72)}<small>${IN}</small></div><div class="small muted">next 72 hours</div></div>
+<div><div class="name">${esc(r.name)}</div>
+<dl><dt>24 h</dt><dd>${fmtIn(p.h24)}</dd><dt>7 days</dt><dd>${fmtIn(p.d7)}</dd>${p.nws?`<dt>Model</dt><dd>${fmtIn(r.next.h72)}</dd>`:""}<dt>Last 72 h</dt><dd>${fmtIn(r.past.h72)}</dd></dl></div>
+</button>`;}).join("");
+
+/* Tabs */
+$("#tabs").innerHTML=R.map(r=>`<button role="tab" id="tab-${r.id}" data-id="${r.id}" aria-controls="resort">${esc(r.name)}</button>`).join("");
+
+/* Detail rendering */
+function flags(r){
+const out=[], hrs=r.hours;
+const gmax=Math.max(0,...hrs.map(h=>h[5]||0));
+if(gmax>=40){const gd=hrs.find(h=>h[5]===gmax)[0].slice(0,10);out.push([gmax>=55?"bad":"warn",`Gusts to ${gmax} mph at the summit ${gd===r.now.slice(0,10)?"today":"on "+wday(gd)}. Upper lifts may go on wind hold.`]);}
+const nb=r.daily.base.filter(d=>d[0]>=r.now.slice(0,10)).slice(0,3);
+const rain=nb.reduce((s,d)=>s+(d[5]||0),0);
+if(rain>=0.05){const fl=Math.max(...hrs.map(h=>h[6]||0));out.push(["bad",`Rain at the base: ${fmtIn(rain)} over the next 3 days. Freezing level peaks near ${fl.toLocaleString()} ft.`]);}
+else{
+const wetHrs=hrs.filter(h=>(h[2]>0||h[3]>0)&&h[6]>r.base).length;
+if(wetHrs>=3)out.push(["warn",`Freezing level climbs above the base during precipitation. Expect heavier, wetter snow down low.`]);
+}
+const best=r.mornings.reduce((a,m)=>m[1]>(a?a[1]:0)?m:a,null);
+const ns=r.nws&&r.nws.snow;
+if(best&&best[1]>=4)out.push(["good",`Powder morning: ${wday(best[0])} ${mday(best[0])}, about ${fmtIn(best[1])} overnight at the summit.`]);
+else if(ns&&ns.h24>=4)out.push(["good",`Fresh snow coming: NWS calls for ${fmtIn(ns.h24)} in the next 24 hours.`]);
+if(ns&&Math.abs(ns.h72-r.next.h72)>=3)out.push(["warn",`Forecasts disagree: NWS calls for ${fmtIn(ns.h72)} over 72 hours, the summit model ${fmtIn(r.next.h72)}.`]);
+const f=r.cur.summit.feels;
+if(f!=null&&f<=0)out.push(["warn",`Feels like ${f}${DEG}F at the summit right now. Cover exposed skin.`]);
+if(!out.length)out.push(["calm","No wind, rain or powder flags for the next 48 hours."]);
+return out.map(([c,s])=>`<div class="flag ${c}"><span>${esc(s)}</span></div>`).join("");
+}
+function nowCol(label,ft,c){
+const [l]=sky(c.code);
+return `<div><div class="lvl">${label} <span class="muted">${ft.toLocaleString()} ft</span></div>
+<div class="temp"><span class="num">${c.t}${DEG}</span>${icon(c.code)}</div>
+<ul><li>${esc(l)}</li><li>Feels like ${c.feels}${DEG}F</li><li>Wind ${compass(c.dir)} ${c.wind} mph, gusts ${c.gust}</li></ul></div>`;
+}
+function totals(r){
+const v=x=>`<div class="v num${x<0.05?" zero":""}">${fmtIn(x)}</div>`;
+return `<div class="totals">
+<div></div><div class="h">Past<br>72 h</div><div class="h">Past<br>24 h</div><div class="h sep">Next<br>24 h</div><div class="h">Next<br>72 h</div><div class="h">Next<br>7 days</div>
+${r.nws&&r.nws.snow?`<div class="rl">NWS<span class="muted small" style="display:block;font-weight:400">${r.nws.snow.elev.toLocaleString()} ft</span></div><div class="v num zero">–</div><div class="v num zero">–</div><div class="sep">${v(r.nws.snow.h24)}</div>${v(r.nws.snow.h72)}${v(r.nws.snow.d7)}`:""}
+<div class="rl">Summit<span class="muted small" style="display:block;font-weight:400">model</span></div>${v(r.past.h72)}${v(r.past.h24)}<div class="sep">${v(r.next.h24)}</div>${v(r.next.h72)}${v(r.next.d7)}
+<div class="rl">Base<span class="muted small" style="display:block;font-weight:400">model</span></div>${v(r.past.b72)}${v(r.past.b24)}<div class="sep">${v(r.next.b24)}</div>${v(r.next.b72)}${v(r.next.b7)}
+</div>`;
+}
+
+/* 48-hour chart: snowfall bars + temps, then freezing level against base and summit */
+function chart(r,W){
+const hs=r.hours, n=hs.length, L=34, Rr=50, pw=W-L-Rr, bw=pw/n;
+const x=i=>L+i*bw;
+const A_top=22, A_h=120, A_bot=A_top+A_h;
+const smax=Math.max(0.5,...hs.map(h=>h[2]||0));
+const sTop=[0.2,0.4,0.8,1.2,2,4,6,8,12].find(v=>v>=smax)||Math.ceil(smax/4)*4;
+const temps=hs.flatMap(h=>[h[1],h[7]]).filter(v=>v!=null);
+let tLo=Math.floor((Math.min(...temps,32)-4)/10)*10, tHi=Math.ceil((Math.max(...temps,32)+4)/10)*10;
+const ys=v=>A_bot-(v/sTop)*A_h, yt=v=>A_bot-(v-tLo)/(tHi-tLo)*A_h;
+const B_top=A_bot+44, B_h=70, B_bot=B_top+B_h;
+const fls=hs.map(h=>h[6]);
+const fLo=Math.min(r.base-1500,...fls), fHi=Math.max(r.summit+1500,...fls);
+const fl0=Math.floor(fLo/1000)*1000, fl1=Math.ceil(fHi/1000)*1000;
+const yf=v=>B_bot-(v-fl0)/(fl1-fl0)*B_h;
+let g="";
+// grid + axes A
+for(let k=0;k<=4;k++){const v=sTop*k/4,yy=ys(v).toFixed(1);g+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-width="${k?0.6:1}"/><text x="${L-6}" y="${+yy+3.5}" text-anchor="end">${+v.toFixed(2)}${IN}</text>`;}
+for(let v=tLo;v<=tHi;v+=10)g+=`<text x="${W-Rr+6}" y="${(yt(v)+3.5).toFixed(1)}">${v}${DEG}</text>`;
+if(32>tLo&&32<tHi)g+=`<line x1="${L}" x2="${W-Rr}" y1="${yt(32).toFixed(1)}" y2="${yt(32).toFixed(1)}" stroke="var(--stake)" stroke-dasharray="4 3" stroke-width="1"/><text x="${W-Rr-4}" y="${(yt(32)-4).toFixed(1)}" text-anchor="end" style="fill:var(--stake)">32${DEG}F</text>`;
+// day separators
+hs.forEach((h,i)=>{const hh=+h[0].slice(11,13);if(hh===0&&i>0){g+=`<line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${A_top-12}" y2="${B_bot}" stroke="var(--line)" stroke-width="1"/>`;}
+if(hh===0||(i===0&&hh<=18))g+=`<text class="lab" x="${(x(i)+4).toFixed(1)}" y="${A_top-4}">${wday(h[0])}</text>`;
+if(hh%6===0&&hh!==0)g+=`<text x="${x(i).toFixed(1)}" y="${B_bot+14}" text-anchor="middle">${hr12(hh).replace(" ","").toLowerCase()}</text>`;});
+// bars
+hs.forEach((h,i)=>{if(h[2]>0)g+=`<rect x="${(x(i)+1).toFixed(1)}" y="${ys(h[2]).toFixed(1)}" width="${(bw-2).toFixed(1)}" height="${(A_bot-ys(h[2])).toFixed(1)}" fill="var(--snow)" rx="1.5"/>`;
+if(h[3]>0)g+=`<rect x="${(x(i)+1).toFixed(1)}" y="${(A_bot-3).toFixed(1)}" width="${(bw-2).toFixed(1)}" height="3" fill="var(--bad)"/>`;});
+// temp lines
+const line=(k,c,dash)=>`<polyline fill="none" stroke="${c}" stroke-width="2" ${dash?'stroke-dasharray="5 3"':""} stroke-linejoin="round" points="${hs.map((h,i)=>(x(i)+bw/2).toFixed(1)+","+yt(h[k]).toFixed(1)).join(" ")}"/>`;
+g+=line(7,"var(--muted)",true)+line(1,"var(--ink)");
+g+=`<text class="lab" x="${L}" y="${A_bot+16}">Hourly snow and temperature</text>`;
+// B: freezing level
+for(let v=fl0;v<=fl1;v+=Math.max(1000,Math.ceil((fl1-fl0)/4000)*1000)){const yy=yf(v).toFixed(1);g+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-width=".6"/><text x="${L-6}" y="${+yy+3.5}" text-anchor="end">${v/1000}k</text>`;}
+[[r.summit,"Summit"],[r.base,"Base"]].forEach(([v,l])=>{const yy=yf(v).toFixed(1);g+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 3"/><text x="${W-Rr+6}" y="${+yy+3.5}" class="lab">${l}</text>`;});
+g+=`<polyline fill="none" stroke="var(--stake)" stroke-width="2.2" stroke-linejoin="round" points="${hs.map((h,i)=>(x(i)+bw/2).toFixed(1)+","+yf(h[6]).toFixed(1)).join(" ")}"/>`;
+g+=`<text class="lab" x="${L}" y="${B_top-8}">Freezing level (ft)</text>`;
+const Hh=B_bot+22;
+return `<div class="chart"><svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" role="img" aria-label="48-hour chart of hourly snowfall, temperature and freezing level at ${esc(r.name)}">${g}<line class="cur" x1="0" x2="0" y1="${A_top-12}" y2="${B_bot}" stroke="var(--ink)" stroke-width="1" opacity="0"/></svg><div class="tip" hidden></div></div>`;
+}
+let chartW=0;
+function drawChart(r){
+const host=$("#chartbox"); if(!host)return;
+const W=Math.max(300,Math.round(host.clientWidth)); if(W===chartW&&host.firstChild)return; chartW=W;
+host.innerHTML=chart(r,W); wireChart(r,W);
+}
+function wireChart(r,W){
+const box=$("#resort .chart"); if(!box)return;
+const svg=box.querySelector("svg"), tip=box.querySelector(".tip"), cur=svg.querySelector(".cur");
+const hs=r.hours,n=hs.length,L=34,Rr=50,bw=(W-L-Rr)/n;
+let last=-1, raf=0, ev=null;
+function show(e){ ev=e; if(!raf) raf=requestAnimationFrame(paint); }
+function paint(){
+raf=0;
+const rect=svg.getBoundingClientRect(), sx=(ev.clientX-rect.left)/rect.width*W;
+const i=Math.max(0,Math.min(n-1,Math.floor((sx-L)/bw)));
+if(i===last&&!tip.hidden)return; last=i;
+const h=hs[i], hh=+h[0].slice(11,13), cx=L+i*bw+bw/2;
+cur.setAttribute("x1",cx);cur.setAttribute("x2",cx);cur.setAttribute("opacity",".5");
+tip.hidden=false;
+tip.innerHTML=`<b>${wday(h[0])} ${hr12(hh)}</b> &nbsp;${esc(sky(h[4])[0])}<br>Summit ${h[1]}${DEG}F, base ${h[7]}${DEG}F<br>Snow ${fmtIn(h[2])}${h[3]>0?", rain "+fmtIn(h[3]):""}, gusts ${h[5]} mph<br>Freezing level ${h[6].toLocaleString()} ft`;
+const px=cx/W*rect.width, half=tip.offsetWidth/2;
+tip.style.left=Math.max(half,Math.min(rect.width-half,px))+"px";
+}
+box.addEventListener("pointermove",show);
+box.addEventListener("pointerdown",show);
+box.addEventListener("pointerleave",()=>{if(raf){cancelAnimationFrame(raf);raf=0;}tip.hidden=true;last=-1;cur.setAttribute("opacity","0");});
+}
+function days(r){
+const today=r.now.slice(0,10), S=r.daily.summit, B=r.daily.base;
+return `<div class="days">`+S.map((d,k)=>{const b=B[k], past=d[0]<today, isT=d[0]===today, rain=b[5];
+return `<div class="day${past?" past":""}${isT?" today":""}">
+<div class="dn">${isT?"Today":wday(d[0])}</div><div class="dd">${mday(d[0])}</div>
+${icon(d[1])}
+<div class="sn${d[4]<0.05?" zero":""}">${fmtIn(d[4])}</div>
+<div class="hl">${d[2]}${DEG} / <span class="muted">${d[3]}${DEG}</span></div>
+<div class="gs${d[6]>=40?" w":""}">Gusts ${d[6]}</div>
+${rain>=0.05?`<div class="rn">Base rain ${fmtIn(rain)}</div>`:""}
+</div>`;}).join("")+`</div>`;
+}
+function mornings(r){
+if(!r.mornings.length)return `<p class="muted small">No forecast mornings left in range.</p>`;
+const mx=Math.max(1,...r.mornings.map(m=>m[1]));
+const best=r.mornings.reduce((a,m)=>m[1]>a[1]?m:a);
+return `<div class="mornings">`+r.mornings.map(m=>`<div class="morn${m===best&&m[1]>=1?" best":""}"><span class="d">${wday(m[0])}</span><span class="bar"><i style="width:${(m[1]/mx*100).toFixed(1)}%"></i></span><span class="v">${fmtIn(m[1])}</span></div>`).join("")+`</div>`;
+}
+function nws(r){
+const p=r.nws.periods;
+if(!p.length)return `<p class="muted small">The National Weather Service forecast didn't load in this snapshot. <a href="${esc(r.nws.url)}" target="_blank" rel="noopener">Open it on weather.gov</a>.</p>`;
+return `<div class="nws">`+p.map(x=>`<div class="per"><div><div class="pn">${esc(x.name)}</div><div class="pt">${esc(x.temp)}${DEG}F</div></div><p>${esc(x.text)}</p></div>`).join("")+`</div>`;
+}
+const panelCache={};
+function render(id){
+const r=byId[id]||R[0];
+document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.id===r.id));
+document.querySelectorAll(".stake").forEach(b=>b.setAttribute("aria-current",b.dataset.id===r.id));
+$("#resort").setAttribute("aria-labelledby","tab-"+r.id);
+$("#resort").innerHTML=panelCache[r.id]||(panelCache[r.id]=`
+<div class="rhead">
+<div><h2>${esc(r.name)}, ${esc(r.state)}</h2></div>
+<div class="elev small"><span>Base <b>${r.base.toLocaleString()}</b> ft</span><span>Summit <b>${r.summit.toLocaleString()}</b> ft</span><span>Vertical <b>${(r.summit-r.base).toLocaleString()}</b> ft</span><a href="${esc(r.report)}" target="_blank" rel="noopener">Resort snow report</a></div>
+</div>
+<div class="flags">${flags(r)}</div>
+<div class="grid2">
+<div class="panel"><h3>Right now <span class="muted">${esc(hr12(+r.now.slice(11,13)).toLowerCase())} local, ${esc(wday(r.now))}</span></h3><div class="now">${nowCol("Summit",r.summit,r.cur.summit)}${nowCol("Base",r.base,r.cur.base)}</div></div>
+<div class="panel"><h3>Snowfall <span class="muted">inches</span></h3>${totals(r)}<p class="caption">NWS is the official forecast, edited by meteorologists. The model rows are the raw computer forecast at each elevation and also cover the past few days.</p></div>
+</div>
+<div class="panel"><h3>Next 48 hours <span class="muted">hover or tap for each hour</span></h3>
+<div class="chartbox" id="chartbox"></div>
+<p class="caption">Bars are snowfall per hour at the summit; red ticks mark rain. Solid line is summit temperature, dashed is base. When the orange freezing level rises above the base line, rain is likely at the bottom of the mountain.</p>
+</div>
+<div class="panel"><h3>10 days at the summit <span class="muted">faded days already happened</span></h3>${days(r)}</div>
+<div class="grid2">
+<div class="panel"><h3>Overnight snow by morning <span class="muted">4 pm to 9 am, summit</span></h3>${mornings(r)}<p class="caption">What you'd find on first chair. The highlighted day is the best bet for fresh snow.</p></div>
+<div class="panel"><h3>National Weather Service <a class="small" href="${esc(r.nws.url)}" target="_blank" rel="noopener">Full forecast</a></h3>${nws(r)}</div>
+</div>`);
+chartW=0; drawChart(r); cur=r;
+}
+let cur=null;
+redraw=()=>{if(cur)drawChart(cur);};
+ids=R.map(r=>r.id);
+go=function(id,push){ if(!byId[id])id=byId[lastId]?lastId:R[0].id; lastId=id; render(id); if(push&&location.hash!=="#"+id)history.replaceState(null,"","#"+id); };
+go(location.hash.slice(1));
+}
+if("ResizeObserver"in window)new ResizeObserver(()=>redraw()).observe($("#resort"));
+document.addEventListener("click",e=>{const b=e.target.closest(".stake,#tabs button");if(!b)return;go(b.dataset.id,true);if(b.classList.contains("stake"))$("#tabs").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});});
+$("#tabs").addEventListener("keydown",e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;const sel=document.querySelector('#tabs [aria-selected="true"]');if(!sel)return;const k=ids.indexOf(sel.dataset.id);const nx=ids[(k+(e.key==="ArrowRight"?1:ids.length-1))%ids.length];go(nx,true);$("#tab-"+nx).focus();});
+addEventListener("hashchange",()=>go(location.hash.slice(1)));
+/* Live data layer: fetches Open-Meteo + NWS in the browser, shapes it like build.py did,
+caches the last good result, and refreshes hourly while the page is open. */
+const RESORTS=[
+{id:"copper",name:"Copper Mountain",state:"CO",lat:39.5022,lon:-106.1497,base:9712,summit:12313,grid:"BOU/22,54",
+report:"https://www.coppercolorado.com/the-mountain/conditions-weather/snow-report"},
+{id:"willamette",name:"Willamette Pass",state:"OR",lat:43.6012,lon:-122.0336,base:5120,summit:6683,grid:"MFR/145,125",
+report:"https://www.willamettepass.ski/conditions"},
+{id:"stevens",name:"Stevens Pass",state:"WA",lat:47.7448,lon:-121.0890,base:4061,summit:5845,grid:"SEW/165,67",
+report:"https://www.stevenspass.com/the-mountain/mountain-conditions/snow-and-weather-report.aspx"},
+{id:"bachelor",name:"Mt. Bachelor",state:"OR",lat:43.9792,lon:-121.6886,base:6300,summit:9065,grid:"PDT/23,40",
+report:"https://www.mtbachelor.com/conditions-report"}
+];
+const FT=0.3048, CACHE_KEY="snowstake:v1", HOUR=36e5;
+const r1=x=>x==null?null:Math.round(x*10)/10, r0=x=>x==null?null:Math.round(x);
+
+function omURL(){
+const pts=[...RESORTS.map(r=>[r,"base"]),...RESORTS.map(r=>[r,"summit"])];
+const q={
+latitude:pts.map(([r])=>r.lat).join(","), longitude:pts.map(([r])=>r.lon).join(","),
+elevation:pts.map(([r,k])=>Math.round(r[k]*FT)).join(","),
+current:"temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m",
+hourly:"temperature_2m,snowfall,rain,weather_code,wind_gusts_10m,freezing_level_height",
+daily:"weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,rain_sum,wind_gusts_10m_max",
+past_days:3, forecast_days:7, timezone:"auto",
+temperature_unit:"fahrenheit", wind_speed_unit:"mph", precipitation_unit:"inch"
+};
+return "https://api.open-meteo.com/v1/forecast?"+Object.entries(q).map(([k,v])=>k+"="+v).join("&");
+}
+async function getJSON(url,ms){
+const c=new AbortController(), t=setTimeout(()=>c.abort(),ms);
+try{ const res=await fetch(url,{signal:c.signal}); if(!res.ok)throw new Error(url.split("/")[2]+" answered "+res.status); return await res.json(); }
+finally{ clearTimeout(t); }
+}
+function shape(r,b,s){
+const H=s.hourly, times=H.time, now=s.current.time.slice(0,13)+":00";
+let i=times.indexOf(now); if(i<0)i=0;
+const tot=(h,a,z,key="snowfall")=>r1(h[key].slice(Math.max(a,0),Math.max(z,0)).reduce((x,v)=>x+(v||0),0));
+const cur=d=>{const c=d.current;return{t:r0(c.temperature_2m),feels:r0(c.apparent_temperature),code:c.weather_code,wind:r0(c.wind_speed_10m),gust:r0(c.wind_gusts_10m),dir:r0(c.wind_direction_10m)};};
+const flFt=/ft|feet/.test((s.hourly_units||{}).freezing_level_height||"")?1:1/FT;
+const hours=[];
+for(let j=i;j<Math.min(i+48,times.length);j++)
+hours.push([times[j],r0(H.temperature_2m[j]),r1(H.snowfall[j]),r1(H.rain[j]),H.weather_code[j],r0(H.wind_gusts_10m[j]),r0((H.freezing_level_height[j]||0)*flFt),r0(b.hourly.temperature_2m[j])]);
+const daily=d=>{const D=d.daily;return D.time.map((t,k)=>[t,D.weather_code[k],r0(D.temperature_2m_max[k]),r0(D.temperature_2m_min[k]),r1(D.snowfall_sum[k]),r1(D.rain_sum[k]),r0(D.wind_gusts_10m_max[k])]);};
+const mornings=[];
+for(const day of s.daily.time){
+const k=times.indexOf(day+"T09:00"); if(k<0)continue;
+const z=k+1; if(z-17<0||z<=i)continue;
+mornings.push([day,tot(H,z-17,z),tot(b.hourly,z-17,z)]);
+}
+return {id:r.id,name:r.name,state:r.state,base:r.base,summit:r.summit,report:r.report,now:s.current.time,
+cur:{base:cur(b),summit:cur(s)},
+past:{h24:tot(H,i-24,i),h72:tot(H,i-72,i),b24:tot(b.hourly,i-24,i),b72:tot(b.hourly,i-72,i)},
+next:{h24:tot(H,i,i+24),h72:tot(H,i,i+72),d7:tot(H,i,times.length),b24:tot(b.hourly,i,i+24),b72:tot(b.hourly,i,i+72),b7:tot(b.hourly,i,times.length)},
+hours,daily:{base:daily(b),summit:daily(s)},mornings,
+nws:{periods:[],snow:null,url:`https://forecast.weather.gov/MapClick.php?lat=${r.lat}&lon=${r.lon}`}};
+}
+function nwsSnow(grid){
+const now=Math.floor(Date.now()/HOUR)*HOUR, hourly=new Map();
+for(const v of grid.snowfallAmount.values){
+const [start,dur]=v.validTime.split("/"), m=/^P(?:(\d+)D)?(?:T(?:(\d+)H)?)?$/.exec(dur);
+const n=m?(+(m[1]||0))*24+(+(m[2]||0)):1, t0=Date.parse(start);
+for(let k=0;k<n;k++)hourly.set(t0+k*HOUR,(v.value||0)/Math.max(n,1)/25.4);
+}
+const tot=h=>{let s=0;for(const [t,x] of hourly)if(t>=now&&t<now+h*HOUR)s+=x;return r1(s);};
+return {h24:tot(24),h72:tot(72),d7:tot(168),elev:Math.round(grid.elevation.value/FT)};
+}
+async function nwsFor(r,ms){
+const base="https://api.weather.gov/gridpoints/"+r.grid;
+const [fc,gr]=await Promise.allSettled([getJSON(base+"/forecast",ms),getJSON(base,ms)]);
+const out={};
+if(fc.status==="fulfilled")out.periods=fc.value.properties.periods.slice(0,6).map(x=>({name:x.name,text:x.detailedForecast,temp:x.temperature}));
+if(gr.status==="fulfilled"){try{out.snow=nwsSnow(gr.value.properties);}catch(e){}}
+return out;
+}
+
+/* ---- state + scheduling ---- */
+let data=null, busy=false, lastError="";
+const statusEl=document.getElementById("asof"), btn=document.getElementById("refresh");
+function ago(ms){const m=Math.round((Date.now()-ms)/6e4);return m<1?"just now":m<60?m+" min ago":Math.round(m/60)+" h ago";}
+function showStatus(){
+if(busy){statusEl.textContent=data?"Updating…":"Loading the latest forecast…";btn.disabled=true;return;}
+btn.disabled=false;
+if(!data){statusEl.textContent=lastError||"No forecast loaded yet.";return;}
+const old=Date.now()-data.built>3*HOUR;
+statusEl.innerHTML="Updated "+ago(data.built)+(lastError?` <span class="stale">(couldn't refresh: ${lastError.replace(/[&<>"']/g,"")})</span>`:old?' <span class="stale">(old data)</span>':"");
+}
+function save(d){try{localStorage.setItem(CACHE_KEY,JSON.stringify(d));}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(CACHE_KEY));return d&&d.resorts&&d.resorts.length===RESORTS.length&&Date.now()-d.built<48*HOUR?d:null;}catch(e){return null;}}
+
+async function refresh(){
+if(busy)return; busy=true; lastError=""; showStatus();
+try{
+const nwsP=RESORTS.map(r=>nwsFor(r,10000).catch(()=>({})));
+const om=await getJSON(omURL(),15000);
+const resorts=RESORTS.map((r,k)=>shape(r,om[k],om[k+RESORTS.length]));
+const fresh={built:Date.now(),resorts};
+if(!data){ data=fresh; renderAll(data); }            // first visit: show model numbers right away
+const nws=await Promise.all(nwsP);
+nws.forEach((n,k)=>{ if(n.periods)resorts[k].nws.periods=n.periods; if(n.snow)resorts[k].nws.snow=n.snow; });
+data=fresh; save(data); renderAll(data);
+if(nws.some(n=>!n.snow))lastError="NWS didn't answer for every resort";
+}catch(e){
+lastError=e.name==="AbortError"?"the weather service timed out":e.name==="TypeError"?"no connection to the weather service":(e.message||"network error");
+if(!data)statusEl.textContent="";
+}finally{ busy=false; showStatus(); }
+}
+btn.addEventListener("click",refresh);
+setInterval(()=>{ if(!document.hidden&&data&&Date.now()-data.built>=HOUR)refresh(); else showStatus(); },6e4);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&(!data||Date.now()-data.built>30*6e4))refresh(); });
+
+data=load();
+if(data)renderAll(data);
+showStatus();
+refresh();
+})();
+</script>
+
+</body>
+</html>
