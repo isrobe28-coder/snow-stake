@@ -14,11 +14,11 @@ RESORTS = [
     dict(id="copper", name="Copper Mountain", state="CO", lat=39.5022, lon=-106.1497, base=9712, summit=12313,
          report="https://www.coppercolorado.com/the-mountain/conditions-weather/snow-report"),
     dict(id="willamette", name="Willamette Pass", state="OR", lat=43.6012, lon=-122.0336, base=5120, summit=6683,
-         report="https://www.willamettepass.ski/conditions"),
+         report="https://www.willamettepass.ski/weather-conditions-webcams/"),
     dict(id="stevens", name="Stevens Pass", state="WA", lat=47.7448, lon=-121.0890, base=4061, summit=5845,
-         report="https://www.stevenspass.com/the-mountain/mountain-conditions/snow-and-weather-report.aspx"),
+         report="https://www.stevenspass.com/the-mountain/mountain-conditions/weather-report.aspx"),
     dict(id="bachelor", name="Mt. Bachelor", state="OR", lat=43.9792, lon=-121.6886, base=6300, summit=9065,
-         report="https://www.mtbachelor.com/conditions-report"),
+         report="https://www.mtbachelor.com/the-mountain/mountain-report/"),
 ]
 FT = 0.3048
 SNOTEL = {"copper": ("415:CO:SNTL", "Copper Mountain", 10500, "1.5 mi from the lifts"),

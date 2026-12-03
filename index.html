@@ -294,7 +294,7 @@ $("#stakes").innerHTML=R.map(r=>{const p=P(r);return `<button class="stake" data
 ${stakeSVG(r)}
 <div><div class="big num">${fmtNum(p.h72)}<small>${IN}</small></div><div class="small muted">next 72 hours</div></div>
 <div><div class="name">${esc(r.name)}</div>
-<dl><dt>24 h</dt><dd>${fmtIn(p.h24)}</dd><dt>7 days</dt><dd>${fmtIn(p.d7)}</dd>${p.nws?`<dt>Model</dt><dd>${fmtIn(r.next.h72)}</dd>`:""}${r.obs?`<dt>Fell 24 h</dt><dd>${fmtIn(r.obs.h24)}</dd>`:`<dt>Est. 24 h</dt><dd>${fmtIn(r.past.h24)}</dd>`}</dl></div>
+<dl><dt>24 h</dt><dd>${fmtIn(p.h24)}</dd><dt>7 days</dt><dd>${fmtIn(p.d7)}</dd>${r.obs?`<dt>Fell 24 h</dt><dd>${fmtIn(r.obs.h24)}</dd>`:`<dt>Est. 24 h</dt><dd>${fmtIn(r.past.h24)}</dd>`}</dl></div>
 </button>`;}).join("");
 
 /* Tabs */
@@ -317,7 +317,7 @@ const ns=r.nws&&r.nws.snow;
 if(r.obs&&r.obs.h24>=2)out.unshift(["good",`${fmtIn(r.obs.h24)} of new snow measured in the last 24 hours at the ${r.obs.name} snow station.`]);
 if(best&&best[1]>=4)out.push(["good",`Powder morning: ${wday(best[0])} ${mday(best[0])}, about ${fmtIn(best[1])} overnight at the summit.`]);
 else if(ns&&ns.h24>=4)out.push(["good",`Fresh snow coming: NWS calls for ${fmtIn(ns.h24)} in the next 24 hours.`]);
-if(ns&&Math.abs(ns.h72-r.next.h72)>=3)out.push(["warn",`Forecasts disagree: NWS calls for ${fmtIn(ns.h72)} over 72 hours, the summit model ${fmtIn(r.next.h72)}.`]);
+if(ns&&Math.abs(ns.h72-r.next.h72)>=3)out.push(["warn",`Forecasts disagree: NWS calls for ${fmtIn(ns.h72)} over 72 hours, the raw computer model ${fmtIn(r.next.h72)}.`]);
 const f=r.cur.summit.feels;
 if(f!=null&&f<=0)out.push(["warn",`Feels like ${f}${DEG}F at the summit right now. Cover exposed skin.`]);
 if(!out.length)out.push(["calm","No wind, rain or powder flags for the next 48 hours."]);
@@ -340,8 +340,8 @@ return `<div class="totals">
 <div></div><div class="h">Past<br>72 h</div><div class="h">Past<br>24 h</div><div class="h sep">Next<br>24 h</div><div class="h">Next<br>72 h</div><div class="h">Next<br>7 days</div>
 ${r.obs?`<div class="rl">Measured<span class="muted small" style="display:block;font-weight:400">snow station</span></div>${v(r.obs.h72)}${v(r.obs.h24)}<div class="sep"><div class="v num zero">–</div></div><div class="v num zero">–</div><div class="v num zero">–</div>`:""}
 ${r.nws&&r.nws.snow?`<div class="rl">NWS<span class="muted small" style="display:block;font-weight:400">${r.nws.snow.elev.toLocaleString()} ft</span></div><div class="v num zero">–</div><div class="v num zero">–</div><div class="sep">${v(r.nws.snow.h24)}</div>${v(r.nws.snow.h72)}${v(r.nws.snow.d7)}`:""}
-<div class="rl">Summit<span class="muted small" style="display:block;font-weight:400">model</span></div>${v(r.past.h72)}${v(r.past.h24)}<div class="sep">${v(r.next.h24)}</div>${v(r.next.h72)}${v(r.next.d7)}
-<div class="rl">Base<span class="muted small" style="display:block;font-weight:400">model</span></div>${v(r.past.b72)}${v(r.past.b24)}<div class="sep">${v(r.next.b24)}</div>${v(r.next.b72)}${v(r.next.b7)}
+<div class="rl">Computer<span class="muted small" style="display:block;font-weight:400">model, summit</span></div>${v(r.past.h72)}${v(r.past.h24)}<div class="sep">${v(r.next.h24)}</div>${v(r.next.h72)}${v(r.next.d7)}
+<div class="rl">Computer<span class="muted small" style="display:block;font-weight:400">model, base</span></div>${v(r.past.b72)}${v(r.past.b24)}<div class="sep">${v(r.next.b24)}</div>${v(r.next.b72)}${v(r.next.b7)}
 </div>`;
 }
 
@@ -449,7 +449,7 @@ $("#resort").innerHTML=panelCache[r.id]||(panelCache[r.id]=`
 <div class="flags">${flags(r)}</div>
 <div class="grid2">
 <div class="panel"><h3>Right now <span class="muted">${esc(hr12(+r.now.slice(11,13)).toLowerCase())} local, ${esc(wday(r.now))}</span></h3><div class="now">${nowCol("Summit",r.summit,r.cur.summit)}${nowCol("Base",r.base,r.cur.base)}</div></div>
-<div class="panel"><h3>Snowfall <span class="muted">inches</span></h3>${totals(r)}<p class="caption">${obsNote(r)} NWS is the official forecast, edited by meteorologists. Model rows are the raw computer forecast, and their past columns are estimates, not measurements.</p></div>
+<div class="panel"><h3>Snowfall <span class="muted">inches</span></h3>${totals(r)}<p class="caption">${obsNote(r)} NWS is the official forecast, edited by meteorologists. Computer model rows are the raw weather-model forecast before any forecaster checks it, useful for timing and elevation differences. Their past columns are estimates, not measurements.</p></div>
 </div>
 <div class="panel"><h3>Next 48 hours <span class="muted">hover or tap for each hour</span></h3>
 <div class="chartbox" id="chartbox"></div>
@@ -478,11 +478,11 @@ const RESORTS=[
 {id:"copper",name:"Copper Mountain",state:"CO",lat:39.5022,lon:-106.1497,base:9712,summit:12313,grid:"BOU/22,54",
 report:"https://www.coppercolorado.com/the-mountain/conditions-weather/snow-report"},
 {id:"willamette",name:"Willamette Pass",state:"OR",lat:43.6012,lon:-122.0336,base:5120,summit:6683,grid:"MFR/145,125",
-report:"https://www.willamettepass.ski/conditions"},
+report:"https://www.willamettepass.ski/weather-conditions-webcams/"},
 {id:"stevens",name:"Stevens Pass",state:"WA",lat:47.7448,lon:-121.0890,base:4061,summit:5845,grid:"SEW/165,67",
-report:"https://www.stevenspass.com/the-mountain/mountain-conditions/snow-and-weather-report.aspx"},
+report:"https://www.stevenspass.com/the-mountain/mountain-conditions/weather-report.aspx"},
 {id:"bachelor",name:"Mt. Bachelor",state:"OR",lat:43.9792,lon:-121.6886,base:6300,summit:9065,grid:"PDT/23,40",
-report:"https://www.mtbachelor.com/conditions-report"}
+report:"https://www.mtbachelor.com/the-mountain/mountain-report/"}
 ];
 const SNOTEL={copper:["415:CO:SNTL","Copper Mountain",10500,"1.5 mi from the lifts"],willamette:["388:OR:SNTL","Cascade Summit",5100,"1.5 mi from the lifts"],stevens:["791:WA:SNTL","Stevens Pass",3940,"next to the lifts"]};
 const FT=0.3048, CACHE_KEY="snowstake:v1", HOUR=36e5;
