@@ -195,7 +195,7 @@ body{margin:0}[hidden]{display:none!important}
 <span><i style="background:var(--snow)"></i>Next 24 hours</span>
 <span><i style="background:var(--snow-2)"></i>Next 72 hours</span>
 <span><i style="border:2px dashed var(--ink);width:14px;height:0;border-radius:0;vertical-align:3px"></i>Next 7 days</span>
-<span>Inches, from the National Weather Service forecast for each mountain. Model numbers are in each resort's detail.</span>
+<span>Inches. Forecasts are from the National Weather Service. "Fell 24 h" is measured by a nearby snow station.</span>
 </div>
 </section>
 
@@ -294,7 +294,7 @@ $("#stakes").innerHTML=R.map(r=>{const p=P(r);return `<button class="stake" data
 ${stakeSVG(r)}
 <div><div class="big num">${fmtNum(p.h72)}<small>${IN}</small></div><div class="small muted">next 72 hours</div></div>
 <div><div class="name">${esc(r.name)}</div>
-<dl><dt>24 h</dt><dd>${fmtIn(p.h24)}</dd><dt>7 days</dt><dd>${fmtIn(p.d7)}</dd>${p.nws?`<dt>Model</dt><dd>${fmtIn(r.next.h72)}</dd>`:""}<dt>Last 72 h</dt><dd>${fmtIn(r.past.h72)}</dd></dl></div>
+<dl><dt>24 h</dt><dd>${fmtIn(p.h24)}</dd><dt>7 days</dt><dd>${fmtIn(p.d7)}</dd>${p.nws?`<dt>Model</dt><dd>${fmtIn(r.next.h72)}</dd>`:""}${r.obs?`<dt>Fell 24 h</dt><dd>${fmtIn(r.obs.h24)}</dd>`:`<dt>Est. 24 h</dt><dd>${fmtIn(r.past.h24)}</dd>`}</dl></div>
 </button>`;}).join("");
 
 /* Tabs */
@@ -314,6 +314,7 @@ if(wetHrs>=3)out.push(["warn",`Freezing level climbs above the base during preci
 }
 const best=r.mornings.reduce((a,m)=>m[1]>(a?a[1]:0)?m:a,null);
 const ns=r.nws&&r.nws.snow;
+if(r.obs&&r.obs.h24>=2)out.unshift(["good",`${fmtIn(r.obs.h24)} of new snow measured in the last 24 hours at the ${r.obs.name} snow station.`]);
 if(best&&best[1]>=4)out.push(["good",`Powder morning: ${wday(best[0])} ${mday(best[0])}, about ${fmtIn(best[1])} overnight at the summit.`]);
 else if(ns&&ns.h24>=4)out.push(["good",`Fresh snow coming: NWS calls for ${fmtIn(ns.h24)} in the next 24 hours.`]);
 if(ns&&Math.abs(ns.h72-r.next.h72)>=3)out.push(["warn",`Forecasts disagree: NWS calls for ${fmtIn(ns.h72)} over 72 hours, the summit model ${fmtIn(r.next.h72)}.`]);
@@ -328,10 +329,16 @@ return `<div><div class="lvl">${label} <span class="muted">${ft.toLocaleString()
 <div class="temp"><span class="num">${c.t}${DEG}</span>${icon(c.code)}</div>
 <ul><li>${esc(l)}</li><li>Feels like ${c.feels}${DEG}F</li><li>Wind ${compass(c.dir)} ${c.wind} mph, gusts ${c.gust}</li></ul></div>`;
 }
+function obsNote(r){
+if(!r.obs)return r.id==="bachelor"?"No snow station is close enough to Mt. Bachelor, so past snowfall here is the model's estimate. Check the resort snow report for measured totals.":"The snow station didn't report, so past snowfall is the model's estimate.";
+const h=+r.obs.asOf.slice(11,13);
+return `Measured at the ${esc(r.obs.name)} SNOTEL station (${r.obs.elev.toLocaleString()} ft, ${esc(r.obs.dist)}), which reads ${fmtIn(r.obs.depth)} of snow on the ground as of ${hr12(h).toLowerCase()} ${wday(r.obs.asOf)}.`;
+}
 function totals(r){
 const v=x=>`<div class="v num${x<0.05?" zero":""}">${fmtIn(x)}</div>`;
 return `<div class="totals">
 <div></div><div class="h">Past<br>72 h</div><div class="h">Past<br>24 h</div><div class="h sep">Next<br>24 h</div><div class="h">Next<br>72 h</div><div class="h">Next<br>7 days</div>
+${r.obs?`<div class="rl">Measured<span class="muted small" style="display:block;font-weight:400">snow station</span></div>${v(r.obs.h72)}${v(r.obs.h24)}<div class="sep"><div class="v num zero">–</div></div><div class="v num zero">–</div><div class="v num zero">–</div>`:""}
 ${r.nws&&r.nws.snow?`<div class="rl">NWS<span class="muted small" style="display:block;font-weight:400">${r.nws.snow.elev.toLocaleString()} ft</span></div><div class="v num zero">–</div><div class="v num zero">–</div><div class="sep">${v(r.nws.snow.h24)}</div>${v(r.nws.snow.h72)}${v(r.nws.snow.d7)}`:""}
 <div class="rl">Summit<span class="muted small" style="display:block;font-weight:400">model</span></div>${v(r.past.h72)}${v(r.past.h24)}<div class="sep">${v(r.next.h24)}</div>${v(r.next.h72)}${v(r.next.d7)}
 <div class="rl">Base<span class="muted small" style="display:block;font-weight:400">model</span></div>${v(r.past.b72)}${v(r.past.b24)}<div class="sep">${v(r.next.b24)}</div>${v(r.next.b72)}${v(r.next.b7)}
@@ -442,7 +449,7 @@ $("#resort").innerHTML=panelCache[r.id]||(panelCache[r.id]=`
 <div class="flags">${flags(r)}</div>
 <div class="grid2">
 <div class="panel"><h3>Right now <span class="muted">${esc(hr12(+r.now.slice(11,13)).toLowerCase())} local, ${esc(wday(r.now))}</span></h3><div class="now">${nowCol("Summit",r.summit,r.cur.summit)}${nowCol("Base",r.base,r.cur.base)}</div></div>
-<div class="panel"><h3>Snowfall <span class="muted">inches</span></h3>${totals(r)}<p class="caption">NWS is the official forecast, edited by meteorologists. The model rows are the raw computer forecast at each elevation and also cover the past few days.</p></div>
+<div class="panel"><h3>Snowfall <span class="muted">inches</span></h3>${totals(r)}<p class="caption">${obsNote(r)} NWS is the official forecast, edited by meteorologists. Model rows are the raw computer forecast, and their past columns are estimates, not measurements.</p></div>
 </div>
 <div class="panel"><h3>Next 48 hours <span class="muted">hover or tap for each hour</span></h3>
 <div class="chartbox" id="chartbox"></div>
@@ -477,6 +484,7 @@ report:"https://www.stevenspass.com/the-mountain/mountain-conditions/snow-and-we
 {id:"bachelor",name:"Mt. Bachelor",state:"OR",lat:43.9792,lon:-121.6886,base:6300,summit:9065,grid:"PDT/23,40",
 report:"https://www.mtbachelor.com/conditions-report"}
 ];
+const SNOTEL={copper:["415:CO:SNTL","Copper Mountain",10500,"1.5 mi from the lifts"],willamette:["388:OR:SNTL","Cascade Summit",5100,"1.5 mi from the lifts"],stevens:["791:WA:SNTL","Stevens Pass",3940,"next to the lifts"]};
 const FT=0.3048, CACHE_KEY="snowstake:v1", HOUR=36e5;
 const r1=x=>x==null?null:Math.round(x*10)/10, r0=x=>x==null?null:Math.round(x);
 
@@ -531,6 +539,30 @@ for(let k=0;k<n;k++)hourly.set(t0+k*HOUR,(v.value||0)/Math.max(n,1)/25.4);
 const tot=h=>{let s=0;for(const [t,x] of hourly)if(t>=now&&t<now+h*HOUR)s+=x;return r1(s);};
 return {h24:tot(24),h72:tot(72),d7:tot(168),elev:Math.round(grid.elevation.value/FT)};
 }
+/* Measured snow: NRCS SNOTEL hourly snow depth. New snow = depth now minus the lowest depth in the window,
+after a 3-hour rolling median so sensor jitter doesn't read as snowfall. */
+function snotelURL(){
+const d=t=>new Date(t).toISOString().slice(0,10);
+return "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets="+Object.values(SNOTEL).map(x=>x[0]).join(",")
++"&elements=SNWD&duration=HOURLY&beginDate="+d(Date.now()-4*864e5)+"%2000:00&endDate="+d(Date.now()+864e5)+"%2000:00";
+}
+function snowChange(values){
+const v=values.filter(x=>x&&x.value!=null).map(x=>({t:Date.parse(x.date.replace(" ","T")),d:x.value,s:x.date}));
+if(v.length<6)return null;
+const med=v.map((x,k)=>{const w=v.slice(Math.max(0,k-1),k+2).map(y=>y.d).sort((a,b)=>a-b);return w[Math.floor(w.length/2)];});
+const last=v[v.length-1], cur=med[med.length-1];
+const fell=h=>Math.max(0,cur-Math.min(...med.filter((_,k)=>v[k].t>=last.t-h*HOUR)));
+return {depth:cur,h24:fell(24),h72:fell(72),asOf:last.s.replace(" ","T")};
+}
+function parseSnotel(json){
+const out={};
+for(const st of json||[]){
+const id=Object.keys(SNOTEL).find(k=>SNOTEL[k][0]===st.stationTriplet); if(!id||!st.data||!st.data[0])continue;
+const c=snowChange(st.data[0].values); if(!c)continue;
+const [,name,elev,dist]=SNOTEL[id]; out[id]={...c,name,elev,dist};
+}
+return out;
+}
 async function nwsFor(r,ms){
 const base="https://api.weather.gov/gridpoints/"+r.grid;
 const [fc,gr]=await Promise.allSettled([getJSON(base+"/forecast",ms),getJSON(base,ms)]);
@@ -571,11 +603,15 @@ if(valid(d)&&(!data||d.built>data.built))use(d);
 async function refresh(){
 if(busy)return; busy=true; lastError=""; showStatus();
 try{
+const obsP=getJSON(snotelURL(),20000).then(parseSnotel).catch(()=>null);
 const om=await retry(()=>getJSON(omURL(),20000),2);
 const resorts=RESORTS.map((r,k)=>shape(r,om[k],om[k+RESORTS.length]));
 // keep the last NWS numbers until fresh ones arrive, so the stakes don't jump
 const prev=data?Object.fromEntries(data.resorts.map(x=>[x.id,x.nws])):{};
-resorts.forEach(x=>{ if(prev[x.id])x.nws={...prev[x.id],url:x.nws.url}; });
+const prevObs=data?Object.fromEntries(data.resorts.map(x=>[x.id,x.obs])):{};
+resorts.forEach(x=>{ if(prev[x.id])x.nws={...prev[x.id],url:x.nws.url}; if(prevObs[x.id])x.obs=prevObs[x.id]; });
+const obs=await obsP;
+if(obs)resorts.forEach(x=>{ if(obs[x.id])x.obs=obs[x.id]; });
 use({built:Date.now(),resorts});
 const nws=await Promise.all(RESORTS.map(r=>nwsFor(r,20000).catch(()=>({}))));
 nws.forEach((n,k)=>{ if(n.periods)resorts[k].nws.periods=n.periods; if(n.snow)resorts[k].nws.snow=n.snow; });

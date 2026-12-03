@@ -21,6 +21,9 @@ RESORTS = [
          report="https://www.mtbachelor.com/conditions-report"),
 ]
 FT = 0.3048
+SNOTEL = {"copper": ("415:CO:SNTL", "Copper Mountain", 10500, "1.5 mi from the lifts"),
+          "willamette": ("388:OR:SNTL", "Cascade Summit", 5100, "1.5 mi from the lifts"),
+          "stevens": ("791:WA:SNTL", "Stevens Pass", 3940, "next to the lifts")}
 
 def get(url, headers=None):
     req = urllib.request.Request(url, headers=headers or UA)
@@ -42,6 +45,33 @@ def open_meteo():
     url = "https://api.open-meteo.com/v1/forecast?" + "&".join(f"{k}={v}" for k, v in q.items())
     data = get(url, {"User-Agent": UA["User-Agent"]})
     return {(r["id"], k): d for (r, k), d in zip(pts, data)}
+
+def snow_change(values):
+    """Measured new snow from hourly depth: depth now minus the lowest depth in the window (3-h rolling median)."""
+    v = [x for x in values if x and x.get("value") is not None]
+    if len(v) < 6: return None
+    t = [dt.datetime.fromisoformat(x["date"].replace(" ", "T")) for x in v]
+    d = [x["value"] for x in v]
+    med = [sorted(d[max(0, k - 1):k + 2])[len(d[max(0, k - 1):k + 2]) // 2] for k in range(len(d))]
+    cur = med[-1]
+    fell = lambda h: max(0, cur - min(m for m, tt in zip(med, t) if tt >= t[-1] - dt.timedelta(hours=h)))
+    return dict(depth=cur, h24=fell(24), h72=fell(72), asOf=v[-1]["date"].replace(" ", "T"))
+
+def snotel():
+    try:
+        today = dt.date.today()
+        url = ("https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets="
+               + ",".join(x[0] for x in SNOTEL.values()) + "&elements=SNWD&duration=HOURLY"
+               + f"&beginDate={today - dt.timedelta(days=4)}%2000:00&endDate={today + dt.timedelta(days=1)}%2000:00")
+        out = {}
+        for st in get(url, {"User-Agent": UA["User-Agent"]}):
+            rid = next((k for k, x in SNOTEL.items() if x[0] == st["stationTriplet"]), None)
+            if rid and st.get("data"):
+                c = snow_change(st["data"][0]["values"])
+                if c: out[rid] = dict(c, name=SNOTEL[rid][1], elev=SNOTEL[rid][2], dist=SNOTEL[rid][3])
+        return out
+    except Exception:
+        return {}
 
 def iso_hours(dur):
     """'PT6H' / 'P1D' / 'P1DT3H' -> hours."""
@@ -125,9 +155,11 @@ def shape(r, om):
 def main():
     with ThreadPoolExecutor(8) as ex:  # all sources in parallel
         om_f = ex.submit(open_meteo)
+        obs_f = ex.submit(snotel)
         nws_f = [ex.submit(nws, r) for r in RESORTS]
         om = om_f.result()
-        out = [dict(shape(r, om), nws=f.result()) for r, f in zip(RESORTS, nws_f)]
+        obs = obs_f.result()
+        out = [dict(shape(r, om), nws=f.result(), **({"obs": obs[r["id"]]} if r["id"] in obs else {})) for r, f in zip(RESORTS, nws_f)]
     now = dt.datetime.now(dt.timezone.utc)
     payload = dict(built=now.strftime("%Y-%m-%dT%H:%MZ"), builtMs=int(now.timestamp() * 1000), resorts=out)
     if len(sys.argv) > 2 and sys.argv[1] == "--json":  # hourly GitHub job: just write the data file
