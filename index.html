@@ -540,45 +540,61 @@ if(gr.status==="fulfilled"){try{out.snow=nwsSnow(gr.value.properties);}catch(e){
 return out;
 }
 
-/* ---- state + scheduling ---- */
+/* ---- state + scheduling ----
+Order on open: browser's saved copy (instant) -> hourly backup saved with the site (data.json, fast)
+-> live Open-Meteo -> live NWS (big files, fetched last so they never slow the main forecast). */
 let data=null, busy=false, lastError="";
 const statusEl=document.getElementById("asof"), btn=document.getElementById("refresh");
-function ago(ms){const m=Math.round((Date.now()-ms)/6e4);return m<1?"just now":m<60?m+" min ago":Math.round(m/60)+" h ago";}
+const why=e=>e.name==="AbortError"?"the weather service took too long":e.name==="TypeError"?"couldn't reach the weather service":(e.message||"network error");
+function ago(ms){const m=Math.round((Date.now()-ms)/6e4);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago";}
 function showStatus(){
-if(busy){statusEl.textContent=data?"Updating…":"Loading the latest forecast…";btn.disabled=true;return;}
+if(busy){statusEl.textContent=data?"Updated "+ago(data.built)+", checking for newer…":"Loading the latest forecast…";btn.disabled=true;return;}
 btn.disabled=false;
-if(!data){statusEl.textContent=lastError||"No forecast loaded yet.";return;}
+if(!data){statusEl.textContent="Couldn't load the forecast: "+(lastError||"no data")+".";
+document.getElementById("lead").textContent="The forecast didn't load. Check your connection, then tap Refresh.";return;}
 const old=Date.now()-data.built>3*HOUR;
-statusEl.innerHTML="Updated "+ago(data.built)+(lastError?` <span class="stale">(couldn't refresh: ${lastError.replace(/[&<>"']/g,"")})</span>`:old?' <span class="stale">(old data)</span>':"");
+statusEl.innerHTML="Updated "+ago(data.built)+(lastError?` <span class="stale">(couldn't get newer data: ${lastError.replace(/[&<>"']/g,"")})</span>`:old?' <span class="stale">(old data)</span>':"");
 }
 function save(d){try{localStorage.setItem(CACHE_KEY,JSON.stringify(d));}catch(e){}}
-function load(){try{const d=JSON.parse(localStorage.getItem(CACHE_KEY));return d&&d.resorts&&d.resorts.length===RESORTS.length&&Date.now()-d.built<48*HOUR?d:null;}catch(e){return null;}}
+function valid(d){return d&&Array.isArray(d.resorts)&&d.resorts.length===RESORTS.length&&typeof d.built==="number";}
+function load(){try{const d=JSON.parse(localStorage.getItem(CACHE_KEY));return valid(d)&&Date.now()-d.built<48*HOUR?d:null;}catch(e){return null;}}
+function use(d){ data=d; save(d); renderAll(d); }
+async function retry(fn,tries){ for(let k=0;;k++){ try{return await fn();}catch(e){ if(k>=tries-1)throw e; await new Promise(r=>setTimeout(r,1500)); } } }
 
+async function loadBackup(){
+try{
+const d=await getJSON("data.json?v="+Math.floor(Date.now()/6e5),10000);
+d.built=d.builtMs;
+if(valid(d)&&(!data||d.built>data.built))use(d);
+}catch(e){}
+}
 async function refresh(){
 if(busy)return; busy=true; lastError=""; showStatus();
 try{
-const nwsP=RESORTS.map(r=>nwsFor(r,10000).catch(()=>({})));
-const om=await getJSON(omURL(),15000);
+const om=await retry(()=>getJSON(omURL(),20000),2);
 const resorts=RESORTS.map((r,k)=>shape(r,om[k],om[k+RESORTS.length]));
-const fresh={built:Date.now(),resorts};
-if(!data){ data=fresh; renderAll(data); }            // first visit: show model numbers right away
-const nws=await Promise.all(nwsP);
+// keep the last NWS numbers until fresh ones arrive, so the stakes don't jump
+const prev=data?Object.fromEntries(data.resorts.map(x=>[x.id,x.nws])):{};
+resorts.forEach(x=>{ if(prev[x.id])x.nws={...prev[x.id],url:x.nws.url}; });
+use({built:Date.now(),resorts});
+const nws=await Promise.all(RESORTS.map(r=>nwsFor(r,20000).catch(()=>({}))));
 nws.forEach((n,k)=>{ if(n.periods)resorts[k].nws.periods=n.periods; if(n.snow)resorts[k].nws.snow=n.snow; });
-data=fresh; save(data); renderAll(data);
+use(data);
 if(nws.some(n=>!n.snow))lastError="NWS didn't answer for every resort";
-}catch(e){
-lastError=e.name==="AbortError"?"the weather service timed out":e.name==="TypeError"?"no connection to the weather service":(e.message||"network error");
-if(!data)statusEl.textContent="";
-}finally{ busy=false; showStatus(); }
+}catch(e){ lastError=why(e); }
+finally{ busy=false; showStatus(); }
 }
 btn.addEventListener("click",refresh);
-setInterval(()=>{ if(!document.hidden&&data&&Date.now()-data.built>=HOUR)refresh(); else showStatus(); },6e4);
+setInterval(()=>{ if(!document.hidden&&(!data||Date.now()-data.built>=HOUR))refresh(); else showStatus(); },6e4);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&(!data||Date.now()-data.built>30*6e4))refresh(); });
 
+(async()=>{
 data=load();
 if(data)renderAll(data);
 showStatus();
+busy=true; showStatus(); await loadBackup(); busy=false;
 refresh();
+})();
 })();
 </script>
 
