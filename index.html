@@ -627,6 +627,23 @@ btn.addEventListener("click",refresh);
 setInterval(()=>{ if(!document.hidden&&(!data||Date.now()-data.built>=HOUR))refresh(); else showStatus(); },6e4);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&(!data||Date.now()-data.built>30*6e4))refresh(); });
 
+/* New-version check: phones (above all home-screen web apps) keep showing an old saved page.
+version.txt is never cached; when it names a newer build, load the page again under a fresh address. */
+const PAGE_VERSION="c37a5fcdc0a1";
+async function checkForNewPage(){
+try{
+const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();
+if(!/^[0-9a-f]{8,}$/.test(v)||v===PAGE_VERSION)return;
+let tried=null; try{tried=sessionStorage.getItem("snowstake:reloaded");}catch(e){}
+if(tried===v)return;                       // already tried this version once: never loop
+try{sessionStorage.setItem("snowstake:reloaded",v);}catch(e){}
+location.replace(location.pathname+"?v="+v+location.hash);
+}catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden)checkForNewPage(); });
+addEventListener("pageshow",e=>{ if(e.persisted)checkForNewPage(); });
+checkForNewPage();
+
 (async()=>{
 data=load();
 if(data)renderAll(data);
