@@ -19,11 +19,14 @@ RESORTS = [
          report="https://www.stevenspass.com/the-mountain/mountain-conditions/weather-report.aspx"),
     dict(id="bachelor", name="Mt. Bachelor", state="OR", lat=43.9792, lon=-121.6886, base=6300, summit=9065,
          report="https://www.mtbachelor.com/the-mountain/mountain-report/"),
+    dict(id="crystal", name="Crystal Mountain", state="WA", lat=46.9310, lon=-121.4900, base=4400, summit=7012,
+         report="https://www.crystalmountainresort.com/the-mountain/mountain-report-and-webcams"),
 ]
 FT = 0.3048
 SNOTEL = {"copper": ("415:CO:SNTL", "Copper Mountain", 10500, "1.5 mi from the lifts"),
           "willamette": ("388:OR:SNTL", "Cascade Summit", 5100, "1.5 mi from the lifts"),
-          "stevens": ("791:WA:SNTL", "Stevens Pass", 3940, "next to the lifts")}
+          "stevens": ("791:WA:SNTL", "Stevens Pass", 3940, "next to the lifts"),
+          "crystal": ("642:WA:SNTL", "Morse Lake", 5400, "2 mi from the lifts")}
 
 def get(url, headers=None):
     req = urllib.request.Request(url, headers=headers or UA)

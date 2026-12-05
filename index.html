@@ -54,7 +54,7 @@ header.top .mark svg{width:22px;height:30px;align-self:center}
 .hero{display:grid;gap:14px}
 .hero .lead{font-size:1.125rem;max-width:62ch}
 .lead b{font-weight:600}
-.stakes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stakes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .stake{all:unset;cursor:pointer;display:grid;grid-template-columns:70px 1fr;gap:4px 10px;align-items:end;padding:14px 12px 12px;border-radius:10px;border:1px solid transparent;transition:background .15s,border-color .15s}
 .stake:hover{background:var(--surface)}
 .stake[aria-current="true"]{background:var(--surface);border-color:var(--line)}
@@ -150,10 +150,11 @@ footer{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:6px;fo
 footer code{font-size:.8rem;background:var(--surface);border:1px solid var(--line);padding:1px 5px;border-radius:4px}
 
 @media (max-width:900px){
-.stakes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stakes{grid-template-columns:repeat(3,minmax(0,1fr))}
 .grid2{grid-template-columns:1fr}
 }
 @media (max-width:520px){
+.stakes{grid-template-columns:repeat(2,minmax(0,1fr))}
 h1{font-size:1.6rem}
 .rhead h2{font-size:1.9rem}
 .stake{grid-template-columns:52px 1fr;padding:10px 6px}
@@ -482,9 +483,11 @@ report:"https://www.willamettepass.ski/weather-conditions-webcams/"},
 {id:"stevens",name:"Stevens Pass",state:"WA",lat:47.7448,lon:-121.0890,base:4061,summit:5845,grid:"SEW/165,67",
 report:"https://www.stevenspass.com/the-mountain/mountain-conditions/weather-report.aspx"},
 {id:"bachelor",name:"Mt. Bachelor",state:"OR",lat:43.9792,lon:-121.6886,base:6300,summit:9065,grid:"PDT/23,40",
-report:"https://www.mtbachelor.com/the-mountain/mountain-report/"}
+report:"https://www.mtbachelor.com/the-mountain/mountain-report/"},
+{id:"crystal",name:"Crystal Mountain",state:"WA",lat:46.9310,lon:-121.4900,base:4400,summit:7012,grid:"SEW/145,31",
+report:"https://www.crystalmountainresort.com/the-mountain/mountain-report-and-webcams"}
 ];
-const SNOTEL={copper:["415:CO:SNTL","Copper Mountain",10500,"1.5 mi from the lifts"],willamette:["388:OR:SNTL","Cascade Summit",5100,"1.5 mi from the lifts"],stevens:["791:WA:SNTL","Stevens Pass",3940,"next to the lifts"]};
+const SNOTEL={copper:["415:CO:SNTL","Copper Mountain",10500,"1.5 mi from the lifts"],willamette:["388:OR:SNTL","Cascade Summit",5100,"1.5 mi from the lifts"],stevens:["791:WA:SNTL","Stevens Pass",3940,"next to the lifts"],crystal:["642:WA:SNTL","Morse Lake",5400,"2 mi from the lifts"]};
 const FT=0.3048, CACHE_KEY="snowstake:v1", HOUR=36e5;
 const r1=x=>x==null?null:Math.round(x*10)/10, r0=x=>x==null?null:Math.round(x);
 
